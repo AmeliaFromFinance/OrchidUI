@@ -2,6 +2,10 @@
 
 All notable changes to OrchidUI are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Fixed the window being see-through on Windows 10, and on Windows 11 with transparency effects turned off. The Mica tint now only goes on when Windows actually draws Mica behind it; otherwise the window uses the theme's solid background.
+
 ## 1.0.1 (2026-11-28)
 
 - Fixed the window not opening on some Windows PCs ("Could not create the session file for orchid-host: Object reference not set to an instance of an object"). A leftover `Software\Wine` registry key made OrchidUI think it was running under Wine. Wine is now detected from Wine's own `ntdll.dll` instead.

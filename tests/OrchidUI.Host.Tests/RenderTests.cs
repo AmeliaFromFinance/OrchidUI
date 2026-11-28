@@ -14,6 +14,16 @@ namespace OrchidUI.Host.Tests;
 public class RenderTests
 {
     [AvaloniaFact]
+    public void Without_Mica_the_window_stays_solid()
+    {
+        // The headless platform can't draw Mica, like Windows 10 or transparency effects being off.
+        var (w, _) = Wins.Open(Repo.Spec("minimal"));
+        Assert.NotEqual(Avalonia.Controls.WindowTransparencyLevel.Mica, w.ActualTransparencyLevel);
+        var bg = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(w.Background);
+        Assert.Equal(255, bg.Color.A);
+    }
+
+    [AvaloniaFact]
     public void Every_field_of_the_settings_example_renders()
     {
         var spec = Repo.Spec("settings");

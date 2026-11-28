@@ -159,16 +159,34 @@ internal sealed class MainWindow : Window
             var backdrop = Json.Str(w, "backdrop", "mica");
             if (backdrop != "solid")
             {
+                _wantsBackdrop = true;
                 TransparencyLevelHint = backdrop == "acrylic"
                     ? new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None }
                     : new[] { WindowTransparencyLevel.Mica, WindowTransparencyLevel.None };
-                Background = P["MicaTint"];
+                UpdateBackdrop();
             }
             if (Json.Str(w, "chrome", "native") == "custom") ExtendClientAreaToDecorationsHint = true;
         }
 
         try { Icon = MakeIcon(Json.Obj(w, "icon")); }
         catch (Exception ex) { HostLog.Warn("window icon: " + ex.Message); }
+    }
+
+    private bool _wantsBackdrop;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ActualTransparencyLevelProperty) UpdateBackdrop();
+    }
+
+    // The see-through tint only goes on once Windows actually draws Mica or acrylic behind it.
+    // Windows 10, or Windows 11 with transparency effects off, gets the solid background.
+    private void UpdateBackdrop()
+    {
+        if (!_wantsBackdrop) return;
+        var level = ActualTransparencyLevel;
+        Background = level == WindowTransparencyLevel.Mica || level == WindowTransparencyLevel.AcrylicBlur ? P["MicaTint"] : P["WindowBg"];
     }
 
     // Bounds are stored in device-independent pixels; a screen at 150 % turns them into physical ones.
