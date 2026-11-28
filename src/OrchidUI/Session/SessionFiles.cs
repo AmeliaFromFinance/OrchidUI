@@ -81,7 +81,11 @@ namespace OrchidUI
                 // Last resort: the prefix's own AppData, translated by winepath.
                 var win = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrchidUI", "sessions");
                 Directory.CreateDirectory(win);
-                return new SessionDirectory { WindowsPath = win, HostPath = WinePaths.ToUnix(win) };
+                var host = WinePaths.ToUnix(win);
+                if (host == null)
+                    throw new InvalidOperationException("Couldn't find " + win + " on the Linux or macOS side (winepath failed). "
+                        + "Set ORCHIDUI_SESSION_DIR to a folder only you can open, like /run/user/1000/orchidui.");
+                return new SessionDirectory { WindowsPath = win, HostPath = host };
             }
 
             if (OrchidPlatform.IsWindowsOs)

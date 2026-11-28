@@ -453,11 +453,12 @@ namespace OrchidUI.Tests
                     Assert.Equal(@"Z:\run\user\1000\orchidui", dir.WindowsPath);
                     Assert.Null(dir.Warning);
 
-                    // No such folder (no logind), or no Z: drive: fall back to the other locations.
+                    // No such folder (no logind), or no Z: drive, and nothing else to fall back on:
+                    // a clear error naming the fix, not a null path that crashes later.
                     SessionDirectory.UnixDirExists = path => false;
-                    Assert.NotEqual("/run/user/1000/orchidui", SessionDirectory.Resolve().HostPath);
+                    Assert.Contains("ORCHIDUI_SESSION_DIR", Assert.Throws<InvalidOperationException>(() => SessionDirectory.Resolve()).Message);
                     SessionDirectory.ReadUnixFile = path => throw new DirectoryNotFoundException("no Z:");
-                    Assert.NotEqual("/run/user/1000/orchidui", SessionDirectory.Resolve().HostPath);
+                    Assert.Contains("ORCHIDUI_SESSION_DIR", Assert.Throws<InvalidOperationException>(() => SessionDirectory.Resolve()).Message);
                 }
                 // A visible XDG_RUNTIME_DIR still wins.
                 SessionDirectory.UnixDirExists = path => true;

@@ -1,22 +1,25 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace OrchidUI
 {
-    // What Streamer.bot is running on. Wine is recognised by the registry key
-    // every Wine prefix has, or by Wine's environment variables.
+    // What Streamer.bot is running on. Wine is recognised by the wine_get_version function its
+    // ntdll.dll has and Windows' never does. A leftover Software\Wine registry key or WINE*
+    // variables on a real Windows PC don't count.
     public static class OrchidPlatform
     {
         private static readonly object ProbeLock = new object();
         private static bool _probed;
         private static bool _wine;
+        private static string _wineVersion;
         private static int _build = -1;
 
         public static bool IsWine { get { Probe(); return _wine; } }
 
-        // "unknown" under Wine (its version string isn't read), else null.
-        public static string WineVersion { get { Probe(); return _wine ? "unknown" : null; } }
+        // Wine's version (like "9.0"), or null when not under Wine.
+        public static string WineVersion { get { Probe(); return _wine ? (_wineVersion ?? "unknown") : null; } }
 
         // Linux or macOS when running under Wine (from the host's environment), else null.
         public static string HostSystem
@@ -112,6 +115,7 @@ namespace OrchidUI
             {
                 _probed = wine.HasValue;
                 _wine = wine ?? false;
+                _wineVersion = null;
             }
         }
 
@@ -121,24 +125,47 @@ namespace OrchidUI
             lock (ProbeLock)
             {
                 if (_probed) return;
-                _wine = DetectWine();
+                _wine = DetectWine(IsWindowsOs, NtdllWineVersion, Env, out _wineVersion);
                 _probed = true;
             }
         }
 
-        private static bool DetectWine()
+        internal static bool DetectWine(bool windowsOs, Func<string> ntdllWineVersion, Func<string, string> env, out string version)
         {
-            if (!IsWindowsOs) return false;
-            if (Env("WINEPREFIX") != null || Env("WINELOADER") != null || Env("WINEDLLPATH") != null) return true;
+            version = null;
+            if (!windowsOs) return false;
             try
             {
-                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Wine"))
-                {
-                    if (key != null) return true;
-                }
+                version = ntdllWineVersion();
+                return version != null;
             }
-            catch { }
-            return false;
+            catch (Exception)
+            {
+                // ntdll couldn't be asked, so fall back to the variables Wine sets.
+                return env("WINEPREFIX") != null || env("WINELOADER") != null || env("WINEDLLPATH") != null;
+            }
         }
+
+        // Tests replace this.
+        internal static Func<string> NtdllWineVersion = ReadNtdllWineVersion;
+
+        private static string ReadNtdllWineVersion()
+        {
+            var ntdll = GetModuleHandle("ntdll.dll");
+            if (ntdll == IntPtr.Zero) throw new InvalidOperationException("ntdll.dll isn't loaded.");
+            var fn = GetProcAddress(ntdll, "wine_get_version");
+            if (fn == IntPtr.Zero) return null;
+            var get = (WineGetVersion)Marshal.GetDelegateForFunctionPointer(fn, typeof(WineGetVersion));
+            return Marshal.PtrToStringAnsi(get()) ?? "unknown";
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr WineGetVersion();
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = false)]
+        private static extern IntPtr GetModuleHandle(string moduleName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, ExactSpelling = true, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+        private static extern IntPtr GetProcAddress(IntPtr module, string procName);
     }
 }

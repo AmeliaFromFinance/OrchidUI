@@ -185,6 +185,27 @@ namespace OrchidUI.Tests
         }
 
         [Fact]
+        public void Wine_is_only_detected_when_ntdll_says_so()
+        {
+            Func<string, string> wineVars = name => name == "WINEPREFIX" ? "/home/me/.wine" : null;
+            Func<string, string> noVars = name => null;
+            string version;
+
+            // A real Windows PC with stray Wine variables (or a leftover Software\Wine key) is still Windows.
+            Assert.False(OrchidPlatform.DetectWine(true, () => null, wineVars, out version));
+            Assert.Null(version);
+
+            Assert.True(OrchidPlatform.DetectWine(true, () => "9.0", noVars, out version));
+            Assert.Equal("9.0", version);
+
+            // If ntdll can't be asked at all, Wine's own variables decide.
+            Assert.True(OrchidPlatform.DetectWine(true, () => { throw new EntryPointNotFoundException(); }, wineVars, out version));
+            Assert.False(OrchidPlatform.DetectWine(true, () => { throw new EntryPointNotFoundException(); }, noVars, out version));
+
+            Assert.False(OrchidPlatform.DetectWine(false, () => "9.0", wineVars, out version));
+        }
+
+        [Fact]
         public void Session_folders_under_Wine_prefer_private_locations()
         {
             Assert.True(SessionDirectory.IsPerUserTemp("/var/folders/ab/xyz123/T/"));

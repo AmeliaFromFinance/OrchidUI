@@ -2,6 +2,12 @@
 
 All notable changes to OrchidUI are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Fixed the window not opening on some Windows PCs ("Could not create the session file for orchid-host: Object reference not set to an instance of an object"). A leftover `Software\Wine` registry key made OrchidUI think it was running under Wine. Wine is now detected from Wine's own `ntdll.dll` instead.
+- Under Wine, the Wine version now shows in the log instead of "unknown".
+- If no session folder can be found under Wine, the log now says to set `ORCHIDUI_SESSION_DIR` instead of showing an error that doesn't explain anything.
+
 ## 1.0.0 (2026-10-28)
 
 First release.
